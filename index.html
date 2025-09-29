@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Powered Accessibility Scanner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axe-core@4.7.2/axe.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #141414;
+            color: white;
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #e50914 0%, #db0a1d 50%, #f0c14b 100%);
+        }
+        
+        .card-hover {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .card-hover:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 30px rgba(0, 0, 0, 0.5);
+        }
+        
+        .scan-pulse {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(255, 0, 0, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(255, 0, 0, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 0, 0, 0); }
+        }
+        
+        .feature-card {
+            background-color: #222;
+            border-radius: 10px;
+            padding: 20px;
+            transition: all 0.3s ease;
+        }
+        
+        .feature-card:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .chat-container {
+            max-height: 400px;
+            overflow-y: auto;
+            background-color: #1e1e1e;
+            border-radius: 10px;
+            padding: 10px;
+            scroll-behavior: smooth;
+        }
+
+        .user-message {
+            background-color: #3a3a3a;
+            border-radius: 10px;
+            padding: 10px;
+            margin: 5px 0;
+            text-align: right;
+            max-width: 80%;
+            margin-left: auto;
+            animation: fadeIn 0.3s ease, slideInRight 0.3s ease;
+        }
+
+        .ai-message {
+            background-color: #2a2a2a;
+            border-radius: 10px;
+            padding: 10px;
+            margin: 5px 0;
+            text-align: left;
+            max-width: 80%;
+            animation: fadeIn 0.3s ease, slideInLeft 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideInRight {
+            from { transform: translateX(20px); }
+            to { transform: translateX(0); }
+        }
+
+        @keyframes slideInLeft {
+            from { transform: translateX(-20px); }
+            to { transform: translateX(0); }
+        }
+
+        .typing-indicator {
+            display: flex;
+            padding: 10px;
+            animation: pulseOpacity 1.5s infinite;
+        }
+        
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            background-color: #999;
+            border-radius: 50%;
+            margin: 0 2px;
+            animation: typingAnimation 1.4s infinite ease-in-out;
+        }
+        
+        .typing-dot:nth-child(1) { animation-delay: 0s; }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+        
+        @keyframes typingAnimation {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-5px); }
+        }
+
+        @keyframes pulseOpacity {
+            0%, 100% { opacity: 0.6; }
+            50% { opacity: 1; }
+        }
+
+        .results-container {
+            background-color: #1e1e1e;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+            animation: slideUp 0.5s ease;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .violation-card {
+            background-color: #2a2a2a;
+            border-left: 4px solid #e50914;
+            border-radius: 4px;
+            padding: 15px;
+            margin-bottom: 15px;
+            transition: all 0.3s ease;
+        }
+
+        .violation-card:hover {
+            transform: translateX(5px);
+        }
+
+        .pass-card {
+            background-color: #2a2a2a;
+            border-left: 4px solid #4CAF50;
+            border-radius: 4px;
+            padding: 15px;
+            margin-bottom: 15px;
+            transition: all 0.3s ease;
+        }
+
+        .pass-card:hover {
+            transform: translateX(5px);
+        }
+
+        .impact-high {
+            color: #e50914;
+            font-weight: bold;
+        }
+
+        .impact-medium {
+            color: #FF9800;
+            font-weight: bold;
+        }
+
+        .impact-low {
+            color: #FFEB3B;
+            font-weight: bold;
+        }
+
+        .impact-minor {
+            color: #4CAF50;
+            font-weight: bold;
+        }
+
+        .tab-button {
+            padding: 8px 16px;
+            background-color: #333;
+            border: none;
+            color: white;
+            cursor: pointer;
+            margin-right: 5px;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+        }
+
+        .tab-button.active {
+            background-color: #e50914;
+            color: white;
+            transform: translateY(-2px);
+        }
+
+        .tab-button:hover:not(.active) {
+            background-color: #444;
+        }
+
+        .code-block {
+            background-color: #333;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            transition: all 0.3s ease;
+        }
+
+        .code-block:hover {
+            box-shadow: 0 0 0 2px rgba(229, 9, 20, 0.3);
+        }
+
+        .fix-suggestion {
+            background-color: #333;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .fix-suggestion:hover {
+            transform: scale(1.01);
+        }
+
+        .floating {
+            animation: floating 3s ease-in-out infinite;
+        }
+
+        @keyframes floating {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+
+        .bounce {
+            animation: bounce 0.5s;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .wiggle {
+            animation: wiggle 0.5s ease-in-out;
+        }
+
+        @keyframes wiggle {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-2deg); }
+            75% { transform: rotate(2deg); }
+        }
+
+        .glow {
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from { box-shadow: 0 0 5px rgba(229, 9, 20, 0.5); }
+            to { box-shadow: 0 0 15px rgba(229, 9, 20, 0.8); }
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+    <!-- Navigation -->
+    <nav class="bg-black shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <span class="text-xl font-bold text-white">Accessibility Enhancer</span>
+                </div>
+                <div class="hidden sm:ml-6 sm:flex sm:items-center">
+                    <a href="#" class="px-3 py-2 rounded-md text-sm font-medium text-white hover:text-red-600 transition duration-300">Features</a>
+                    <a href="#" class="px-3 py-2 rounded-md text-sm font-medium text-gray-400 hover:text-white transition duration-300">Documentation</a>
+                    <a href="#" class="px-3 py-2 rounded-md text-sm font-medium text-gray-400 hover:text-white transition duration-300">Pricing</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <div class="gradient-bg">
+        <div class="max-w-7xl mx-auto py-16 px-4 sm:py-24 sm:px-6 lg:px-8">
+            <div class="text-center">
+                <motion.h1 
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5 }}
+                    class="text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl"
+                >
+                    AI-Powered Accessibility Scanner
+                </motion.h1>
+                <motion.p 
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5, delay: 0.2 }}
+                    class="mt-6 max-w-lg mx-auto text-xl text-white"
+                >
+                    Automatically detect and fix accessibility issues with our intelligent scanning technology.
+                </motion.p>
+                <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5, delay: 0.4 }}
+                    class="mt-10"
+                >
+                    <div class="max-w-md mx-auto bg-white rounded-xl shadow-md overflow-hidden md:max-w-2xl floating">
+                        <div class="p-8">
+                            <div class="flex items-center">
+                                <input 
+                                    id="scanUrl"
+                                    type="text" 
+                                    placeholder="Enter website URL to scan..."
+                                    class="flex-grow px-4 py-3 rounded-l-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-red-600 focus:border-transparent transition duration-300"
+                                >
+                                <button 
+                                    id="scanButton"
+                                    class="scan-pulse px-6 py-3 bg-red-600 text-white font-medium rounded-r-lg hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition duration-300"
+                                >
+                                    Scan Now
+                                </button>
+                            </div>
+                            <p class="mt-2 text-sm text-gray-500">Example: https://example.com</p>
+                        </div>
+                    </div>
+                </motion.div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Section -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12" id="resultsSection" style="display: none;">
+        <div class="lg:text-center mb-10">
+            <h2 class="text-3xl leading-8 font-extrabold tracking-tight text-white sm:text-4xl">
+                Accessibility Scan Results
+            </h2>
+            <p class="mt-4 max-w-2xl text-xl text-gray-400 lg:mx-auto" id="resultsSummary">
+                <!-- Summary will be inserted here -->
+            </p>
+        </div>
+
+        <div class="mb-4">
+            <button class="tab-button active" data-tab="violations">Violations (<span id="violationsCount">0</span>)</button>
+            <button class="tab-button" data-tab="passes">Passed Checks (<span id="passesCount">0</span>)</button>
+            <button class="tab-button" data-tab="recommendations">AI Recommendations</button>
+        </div>
+
+        <div class="results-container">
+            <div id="violationsTab" class="tab-content">
+                <!-- Violations will be inserted here -->
+            </div>
+
+            <div id="passesTab" class="tab-content" style="display: none;">
+                <!-- Passed checks will be inserted here -->
+            </div>
+
+            <div id="recommendationsTab" class="tab-content" style="display: none;">
+                <!-- AI recommendations will be inserted here -->
+                <div id="aiRecommendations">
+                    <p>Scan a website to get AI-powered accessibility recommendations.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Interaction Section -->
+    <div class="py-12 bg-gray-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="lg:text-center mb-10">
+                <h2 class="text-base text-red-600 font-semibold tracking-wide uppercase">AI Interaction</h2>
+                <p class="mt-2 text-3xl leading-8 font-extrabold tracking-tight text-white sm:text-4xl">
+                    Chat with Our AI Assistant
+                </p>
+                <p class="mt-4 max-w-2xl text-xl text-gray-400 lg:mx-auto">
+                    Get personalized accessibility advice from our AI expert.
+                </p>
+            </div>
+
+            <div class="max-w-3xl mx-auto bg-gray-900 rounded-xl shadow-md overflow-hidden">
+                <div class="chat-container" id="chatContainer">
+                    <div class="ai-message">
+                        <p>Hello! I'm your Accessibility AI Assistant. How can I help you with web accessibility today?</p>
+                        <p class="mt-2 text-sm text-gray-400">Try asking:</p>
+                        <ul class="text-sm text-gray-400 mt-1 space-y-1">
+                            <li>• "How can I improve color contrast?"</li>
+                            <li>• "What are common accessibility mistakes?"</li>
+                            <li>• "How to make my website keyboard navigable?"</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="p-4 border-t border-gray-700">
+                    <div class="flex space-x-2">
+                        <input 
+                            id="aiInput"
+                            type="text" 
+                            placeholder="Ask about accessibility..."
+                            class="flex-grow px-4 py-3 rounded-lg border border-gray-700 bg-gray-800 text-white focus:outline-none focus:ring-2 focus:ring-red-600 focus:border-transparent transition duration-300"
+                        >
+                        <button 
+                            id="aiButton"
+                            class="px-6 py-3 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition duration-300"
+                        >
+                            Send
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-black">
+        <div class="max-w-7xl mx-auto py-12 px-4 overflow-hidden sm:px-6 lg:px-8">
+            <p class="mt-8 text-center text-base text-gray-400">
+                &copy; 2023 Accessibility Enhancer. All rights reserved.
+            </p>
+        </div>
+    </footer>
+
+    <script>
+        // Initialize motion components
+        const { motion } = window.Motion;
+
+        // Tab functionality
+        document.querySelectorAll('.tab-button').forEach(button => {
+            button.addEventListener('click', () => {
+                // Remove active class from all buttons and contents
+                document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(content => content.style.display = 'none');
+                
+                // Add active class to clicked button and show corresponding content
+                button.classList.add('active');
+                const tabId = button.getAttribute('data-tab') + 'Tab';
+                document.getElementById(tabId).style.display = 'block';
+            });
+        });
+
+        // Scan button functionality
+        document.getElementById('scanButton').addEventListener('click', runAccessibilityScan);
+        
+        // Handle Enter key in URL input
+        document.getElementById('scanUrl').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                runAccessibilityScan();
+            }
+        });
+
+        // Handle Enter key in AI input
+        document.getElementById('aiInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendAIMessage();
+            }
+        });
+
+        // AI button functionality
+        document.getElementById('aiButton').addEventListener('click', sendAIMessage);
+
+        // Run accessibility scan
+        async function runAccessibilityScan() {
+            const url = document.getElementById('scanUrl').value.trim();
+            
+            if (!url) {
+                alert('Please enter a valid URL');
+                return;
+            }
+
+            // Show loading state
+            const scanButton = document.getElementById('scanButton');
+            scanButton.innerHTML = `
+                <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                Scanning...
+            `;
+            scanButton.disabled = true;
+            
+            // Show results section
+            document.getElementById('resultsSection').style.display = 'block';
+            document.getElementById('violationsTab').innerHTML = '';
+            document.getElementById('passesTab').innerHTML = '';
+            document.getElementById('aiRecommendations').innerHTML = `
+                <div class="typing-indicator">
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                </div>
+                <p class="text-sm text-gray-400 mt-2">AI is analyzing accessibility results...</p>
+            `;
+            
+            try {
+                // Simulate scan (in a real app, you'd call your backend/AI service)
+                const mockResults = await simulateAccessibilityScan(url);
+                displayScanResults(mockResults);
+                
+                // Generate AI recommendations
+                const recommendations = await generateAIRecommendations(mockResults);
+                displayAIRecommendations(recommendations);
+                
+                // Add wiggle animation to results section
+                document.getElementById('resultsSection').classList.add('wiggle');
+                setTimeout(() => {
+                    document.getElementById('resultsSection').classList.remove('wiggle');
+                }, 500);
+                
+            } catch (error) {
+                console.error("Scan Error:", error);
+                document.getElementById('resultsSummary').innerHTML = `
+                    <p class="text-red-400">Error scanning website: ${error.message}</p>
+                `;
+            } finally {
+                // Reset button
+                scanButton.innerHTML = 'Scan Now';
+                scanButton.disabled = false;
+            }
+        }
+
+        // Simulate accessibility scan
+        async function simulateAccessibilityScan(url) {
+            return new Promise(resolve => {
+                setTimeout(() => {
+                    resolve({
+                        url: url,
+                        timestamp: new Date().toLocaleString(),
